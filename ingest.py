@@ -38,6 +38,7 @@ from psycopg2.extras import execute_values
 
 from steamdata import SteamData, build_listings_url   # HTML fallback
 from db import get_connection, db_cursor
+from metadata import enrich
 
 logging.basicConfig(
     level=logging.INFO,
@@ -178,14 +179,19 @@ def upsert_item(conn, parsed: dict) -> int:
     sql = """
         INSERT INTO items
             (market_hash_name, weapon, skin_name, item_type, exterior,
-             rarity, stattrak, souvenir, collection, case_pool, is_active)
+             rarity, stattrak, souvenir, collection, case_pool, is_active,
+             min_float, max_float)
         VALUES
             (%(market_hash_name)s, %(weapon)s, %(skin_name)s, %(item_type)s,
              %(exterior)s, %(rarity)s, %(stattrak)s, %(souvenir)s,
-             %(collection)s, %(case_pool)s, %(is_active)s)
+             %(collection)s, %(case_pool)s, %(is_active)s,
+             %(min_float)s, %(max_float)s)
         ON CONFLICT (market_hash_name) DO UPDATE
-            SET case_pool = EXCLUDED.case_pool,
-                is_active = EXCLUDED.is_active
+            SET case_pool  = EXCLUDED.case_pool,
+                is_active  = EXCLUDED.is_active,
+                collection = COALESCE(EXCLUDED.collection, items.collection),
+                min_float  = COALESCE(EXCLUDED.min_float,  items.min_float),
+                max_float  = COALESCE(EXCLUDED.max_float,  items.max_float)
         RETURNING item_id
     """
     with db_cursor(conn) as cur:
@@ -348,7 +354,7 @@ def ingest_item(
 
     Returns one of:  "ok"  |  "rate_limited"  |  "failed"
     """
-    parsed = parse_market_hash_name(market_hash_name, commodity, case_pool)
+    parsed = enrich(parse_market_hash_name(market_hash_name, commodity, case_pool))
     try:
         item_id = upsert_item(conn, parsed)
     except Exception as e:

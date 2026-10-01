@@ -31,7 +31,9 @@ CREATE TABLE items (
     rarity           TEXT,
     stattrak         BOOLEAN NOT NULL DEFAULT false,
     souvenir         BOOLEAN NOT NULL DEFAULT false,
-    collection       TEXT,
+    collection       TEXT,                 -- 'The 2018 Inferno Collection' (from metadata.py)
+    min_float        NUMERIC(8,7),         -- skin-level float floor, NULL if unknown
+    max_float        NUMERIC(8,7),         -- skin-level float cap, NULL if unknown
     case_pool        TEXT,                 -- 'active' | 'legacy' | 'armory' — cases only
     is_active        BOOLEAN NOT NULL DEFAULT true,
     last_scraped_at  TIMESTAMPTZ           -- when we last successfully fetched this item
